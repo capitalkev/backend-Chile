@@ -95,10 +95,19 @@ class DriveOperaciones(DriverInterface):
                         content = f.read()
                     filename = os.path.basename(file)
                 else:
-                    # Es un UploadFile (ej: PDFs)
-                    file.file.seek(0)
-                    content = file.file.read()
-                    filename = file.filename
+                    filename = getattr(file, "filename", "archivo")
+                    
+                    if hasattr(file, "content"):
+                        # Es un objeto ArchivoPDF
+                        content = file.content
+                    elif hasattr(file, "file"):
+                        # Es un objeto UploadFile
+                        file.file.seek(0)
+                        content = file.file.read()
+                    elif hasattr(file, "read"):
+                        content = file.read()
+                    else:
+                        raise ValueError(f"Formato de archivo no soportado para: {filename}")
 
                 if filename.lower().endswith(".pdf"):
                     mime_type = "application/pdf"

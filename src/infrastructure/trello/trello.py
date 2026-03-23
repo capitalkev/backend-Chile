@@ -169,24 +169,30 @@ class TrelloOperaciones(TrelloInterface):
 
         for file in files:
             try:
-                # Diferenciar entre UploadFile y path string
                 if isinstance(file, str):
-                    # Es un path local (carta guía)
                     if not os.path.exists(file):
                         raise FileNotFoundError(f"Archivo no encontrado: {file}")
                     with open(file, 'rb') as f:
                         file_content = f.read()
                     filename = os.path.basename(file)
                 else:
-                    # Es un UploadFile (PDFs)
-                    file.file.seek(0)
-                    file_content = file.file.read()
-                    filename = file.filename
+                    filename = getattr(file, "filename", "adjunto")
+                    
+                    if hasattr(file, "content"):
+                        # Es un objeto ArchivoPDF
+                        file_content = file.content
+                    elif hasattr(file, "file"):
+                        # Es un objeto UploadFile
+                        file.file.seek(0)
+                        file_content = file.file.read()
+                    elif hasattr(file, "read"):
+                        file_content = file.read()
+                    else:
+                        raise ValueError(f"Formato de archivo no soportado para: {filename}")
 
                 if not file_content:
                     raise ValueError(f"Archivo vacío: {filename}")
 
-                # Subir archivo a Trello
                 files_payload = {'file': (filename, file_content)}
                 response = requests.post(url, params=auth_params, files=files_payload)
 
@@ -199,8 +205,6 @@ class TrelloOperaciones(TrelloInterface):
                         "success": False
                     })
                     continue
-
-                # Verificar que la respuesta contenga el ID del adjunto
                 response_data = response.json()
                 attachment_id = response_data.get("id")
 
